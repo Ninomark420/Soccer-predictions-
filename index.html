@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Under 4.5 Goals Predictor</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: #080b10;
+    font-family: 'Courier New', monospace;
+    color: #d0d0d0;
+    padding: 28px 16px 60px;
+    background-image:
+      radial-gradient(ellipse at 15% 40%, rgba(0,200,100,0.07) 0%, transparent 55%),
+      radial-gradient(ellipse at 85% 15%, rgba(0,120,255,0.05) 0%, transparent 50%);
+  }
+  @keyframes blink { 0%,100%{opacity:0.15} 50%{opacity:1} }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .header { text-align: center; margin-bottom: 36px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    border: 1px solid rgba(0,230,118,0.25);
+    padding: 5px 18px; border-radius: 2px;
+    font-size: 10px; letter-spacing: 4px; color: #00e676;
+    margin-bottom: 14px; text-transform: uppercase;
+  }
+  .dot { width:6px; height:6px; border-radius:50%; background:#00e676; animation: blink 1.4s infinite; }
+  h1 { font-size: clamp(26px,6vw,44px); font-weight:900; font-family: Georgia,serif; letter-spacing:-1.5px; color:#fff; line-height:1.1; margin-bottom:6px; }
+  h1 span { color: #00e676; }
+  .subtitle { font-size:11px; letter-spacing:3px; color:#3a3a4a; }
+
+  .wrap { max-width: 520px; margin: 0 auto; }
+
+  .card {
+    background: rgba(255,255,255,0.025);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 14px;
+    padding: 22px;
+    margin-bottom: 14px;
+  }
+  .card-label { font-size:10px; letter-spacing:3px; color:#00e676; margin-bottom:16px; text-transform:uppercase; }
+
+  label { font-size:10px; letter-spacing:2px; color:#444; display:block; margin-bottom:7px; text-transform:uppercase; }
+  input {
+    width:100%; background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 8px; padding: 12px 13px;
+    color: #fff; font-size:13px; font-family:'Courier New',monospace;
+    margin-bottom: 14px; transition: border-color 0.2s;
+  }
+  input:focus { outline:none; border-color: rgba(0,230,118,0.4); }
+  input::placeholder { color: #333; }
+
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+
+  .btn-primary {
+    width:100%; background: linear-gradient(135deg,#00e676,#00b248);
+    border:none; border-radius:9px; padding:15px;
+    color:#000; font-weight:900; font-size:12px;
+    letter-spacing:3px; font-family:'Courier New',monospace;
+    cursor:pointer; transition: opacity 0.2s;
+  }
+  .btn-primary:disabled { opacity:0.5; cursor:not-allowed; }
+  .btn-secondary {
+    width:100%; background:transparent;
+    border:1px solid rgba(255,255,255,0.08);
+    border-radius:9px; padding:13px;
+    color:#555; font-size:11px; letter-spacing:3px;
+    font-family:'Courier New',monospace; cursor:pointer;
+    margin-top:10px;
+  }
+
+  .error {
+    background: rgba(255,82,82,0.08);
+    border: 1px solid rgba(255,82,82,0.25);
+    border-radius:8px; padding:10px 14px;
+    font-size:12px; color:#ff6b6b;
+    margin-bottom:14px; line-height:1.5;
+  }
+
+  .loading-dots { display:flex; justify-content:center; gap:6px; margin-top:14px; }
+  .loading-dots div { width:6px; height:6px; border-radius:50%; background:#00e676; }
+
+  .loading-msg { text-align:center; font-size:11px; color:#555; letter-spacing:2px; margin-top:10px; }
+
+  /* Results */
+  .verdict {
+    border-radius:14px; padding:22px 24px;
+    text-align:center; margin-bottom:12px;
+  }
+  .verdict-label { font-size:10px; letter-spacing:4px; opacity:0.75; margin-bottom:6px; }
+  .verdict-rec { font-size:52px; font-weight:900; font-family:Georgia,serif; letter-spacing:-2px; line-height:1; margin-bottom:8px; }
+  .verdict-reason { font-size:13px; opacity:0.9; line-height:1.5; }
+
+  .stat-big { font-size:46px; font-weight:900; font-family:Georgia,serif; letter-spacing:-1px; line-height:1; }
+  .stat-sub { font-size:10px; color:#444; margin-top:4px; }
+  .stat-med { font-size:24px; font-weight:700; color:#fff; margin:4px 0; }
+  .stat-small { font-size:11px; color:#555; line-height:1.4; }
+
+  .factor { display:flex; gap:10px; margin-top:12px; align-items:flex-start; }
+  .factor-arrow { color:#00e676; font-size:9px; margin-top:3px; flex-shrink:0; }
+  .factor-text { font-size:13px; color:#c0c0c0; line-height:1.55; }
+
+  .form-result { font-size:11px; color:#888; margin-bottom:3px; line-height:1.4; }
+  .form-team-label { font-size:10px; color:#00e676; letter-spacing:1px; margin-bottom:6px; }
+
+  .disclaimer { font-size:10px; color:#2a2a35; text-align:center; letter-spacing:1px; line-height:1.7; margin-top:8px; }
+
+  .api-note {
+    background: rgba(0,230,118,0.05);
+    border: 1px solid rgba(0,230,118,0.15);
+    border-radius:8px; padding:12px 14px;
+    font-size:11px; color:#555; line-height:1.6; margin-bottom:14px;
+  }
+  .api-note a { color:#00e676; text-decoration:none; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="badge"><span class="dot"></span> LIVE DATA · AI ANALYSIS</div>
+  <h1>UNDER 4.5 <span>GOALS</span></h1>
+  <div class="subtitle">Football Betting Predictor</div>
+</div>
+
+<div class="wrap">
+
+  <!-- API Key Section -->
+  <div class="card" id="apiCard">
+    <div class="card-label">Step 1 — RapidAPI Key</div>
+    <div class="api-note">
+      Get your free key at <a href="https://rapidapi.com/api-sports/api/api-football" target="_blank">rapidapi.com → API-Football</a> (free plan = 100 requests/day). Paste it below.
+    </div>
+    <label>YOUR RAPIDAPI KEY</label>
+    <input type="password" id="apiKeyInput" placeholder="Paste your RapidAPI key here..."/>
+    <button class="btn-primary" onclick="saveKey()">SAVE KEY & CONTINUE →</button>
+  </div>
+
+  <!-- Match Form -->
+  <div class="card" id="matchCard" style="display:none">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;">
+      <div class="card-label" style="margin-bottom:0">Step 2 — Match Details</div>
+      <span onclick="changeKey()" style="font-size:10px; color:#444; cursor:pointer; letter-spacing:1px;">← CHANGE KEY</span>
+    </div>
+
+    <div class="grid2">
+      <div>
+        <label>Home Team</label>
+        <input type="text" id="homeTeam" placeholder="e.g. Liverpool"/>
+      </div>
+      <div>
+        <label>Away Team</label>
+        <input type="text" id="awayTeam" placeholder="e.g. Chelsea"/>
+      </div>
+    </div>
+
+    <label>Competition (optional)</label>
+    <input type="text" id="league" placeholder="e.g. Premier League, Copa Libertadores"/>
+
+    <div class="error" id="errorBox" style="display:none"></div>
+
+    <button class="btn-primary" id="predictBtn" onclick="predict()">PREDICT UNDER 4.5 →</button>
+
+    <div class="loading-msg" id="loadingMsg" style="display:none"></div>
+    <div class="loading-dots" id="loadingDots" style="display:none">
+      <div style="animation:blink 1.2s 0s infinite"></div>
+      <div style="animation:blink 1.2s 0.3s infinite"></div>
+      <div style="animation:blink 1.2s 0.6s infinite"></div>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div id="results" style="display:none"></div>
+
+</div>
+
+<script>
+let savedKey = "";
+
+function saveKey() {
+  const k = document.getElementById("apiKeyInput").value.trim();
+  if (k.length < 10) { alert("Please enter a valid API key."); return; }
+  savedKey = k;
+  document.getElementById("apiCard").style.display = "none";
+  document.getElementById("matchCard").style.display = "block";
+}
+
+function changeKey() {
+  document.getElementById("apiCard").style.display = "block";
+  document.getElementById("matchCard").style.display = "none";
+  document.getElementById("results").style.display = "none";
+}
+
+function showError(msg) {
+  const box = document.getElementById("errorBox");
+  box.textContent = "⚠ " + msg;
+  box.style.display = "block";
+}
+
+function hideError() {
+  document.getElementById("errorBox").style.display = "none";
+}
+
+function setLoading(on, msg) {
+  document.getElementById("predictBtn").disabled = on;
+  document.getElementById("predictBtn").textContent = on ? "ANALYSING..." : "PREDICT UNDER 4.5 →";
+  document.getElementById("loadingMsg").style.display = on ? "block" : "none";
+  document.getElementById("loadingMsg").textContent = msg || "";
+  document.getElementById("loadingDots").style.display = on ? "flex" : "none";
+}
+
+async function fetchJSON(url) {
+  const res = await fetch(url, {
+    headers: {
+      "x-rapidapi-key": savedKey,
+      "x-rapidapi-host": "api-football-v1.p.rapidapi.com"
+    }
+  });
+  return res.json();
+}
+
+async function getTeamId(name) {
+  const data = await fetchJSON(`https://api-football-v1.p.rapidapi.com/v3/teams?search=${encodeURIComponent(name)}`);
+  if (!data.response || data.response.length === 0) throw new Error(`Team not found: "${name}". Try a different spelling.`);
+  return data.response[0].team;
+}
+
+async function getFixtures(teamId) {
+  const data = await fetchJSON(`https://api-football-v1.p.rapidapi.com/v3/fixtures?team=${teamId}&last=8&status=FT`);
+  return data.response || [];
+}
+
+async function getH2H(id1, id2) {
+  const data = await fetchJSON(`https://api-football-v1.p.rapidapi.com/v3/fixtures/headtohead?h2h=${id1}-${id2}&last=6`);
+  return data.response || [];
+}
+
+function formatFixtures(fixtures, teamId) {
+  return fixtures.slice(0,8).map(f => {
+    const isHome = f.teams.home.id === teamId;
+    const gf = isHome ? f.goals.home : f.goals.away;
+    const ga = isHome ? f.goals.away : f.goals.home;
+    const opp = isHome ? f.teams.away.name : f.teams.home.name;
+    const total = (f.goals.home || 0) + (f.goals.away || 0);
+    const date = f.fixture.date.slice(0,10);
+    return `${date} vs ${opp} (${isHome?"H":"A"}): ${gf}-${ga} | Total goals: ${total}`;
+  });
+}
+
+async function analyseWithClaude(homeTeamName, awayTeamName, leagueName, homeFixtures, awayFixtures, h2h, homeTeam, awayTeam) {
+  const homeFmt = formatFixtures(homeFixtures, homeTeam.id);
+  const awayFmt = formatFixtures(awayFixtures, awayTeam.id);
+  const h2hFmt = h2h.slice(0,6).map(f => {
+    const total = (f.goals.home||0)+(f.goals.away||0);
+    const date = f.fixture.date.slice(0,10);
+    return `${date}: ${f.teams.home.name} ${f.goals.home}-${f.goals.away} ${f.teams.away.name} | Total: ${total}`;
+  });
+
+  const prompt = `You are an expert football betting analyst. Analyse this match for the UNDER 4.5 GOALS market using the real match data provided.
+
+MATCH: ${homeTeamName} vs ${awayTeamName}${leagueName ? ` (${leagueName})` : ""}
+
+${homeTeamName} LAST ${homeFmt.length} RESULTS:
+${homeFmt.join("\n")}
+
+${awayTeamName} LAST ${awayFmt.length} RESULTS:
+${awayFmt.join("\n")}
+
+HEAD TO HEAD (last ${h2hFmt.length} meetings):
+${h2hFmt.length > 0 ? h2hFmt.join("\n") : "No H2H data found."}
+
+Based on this REAL data, calculate:
+- Average total goals per game for each team across their last matches
+- How many of each team's recent games went OVER 4.5 goals total
+- H2H goal patterns
+
+Then give your Under 4.5 goals prediction.
+
+Respond ONLY with valid JSON, no markdown, no backticks:
+{
+  "probability": <0-100>,
+  "confidence": "<Low|Medium|High>",
+  "recommendation": "<BET|SKIP|BORDERLINE>",
+  "homeAvgGoals": <number to 1 decimal>,
+  "awayAvgGoals": <number to 1 decimal>,
+  "homeOver45": "<e.g. 1 out of 8 games>",
+  "awayOver45": "<e.g. 2 out of 7 games>",
+  "h2hSummary": "<e.g. 5 of 6 H2H meetings had under 4.5 goals>",
+  "keyReason": "<one sentence summary>",
+  "factors": ["<factor 1>", "<factor 2>", "<factor 3>"],
+  "recentForm": {
+    "home": ["<match result 1>", "<match result 2>", "<match result 3>", "<match result 4>", "<match result 5>"],
+    "away": ["<match result 1>", "<match result 2>", "<match result 3>", "<match result 4>", "<match result 5>"]
+  }
+}`;
+
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "claude-sonnet-4-20250514",
+      max_tokens: 1000,
+      messages: [{ role: "user", content: prompt }]
+    })
+  });
+
+  const data = await res.json();
+  if (data.error) throw new Error(data.error.message);
+  const text = data.content.map(b => b.text || "").join("");
+  const clean = text.replace(/```json|```/g, "").trim();
+  const match = clean.match(/\{[\s\S]*\}/);
+  if (!match) throw new Error("Could not parse Claude's analysis. Try again.");
+  return JSON.parse(match[0]);
+}
+
+function getProbColor(p) {
+  if (p >= 75) return "#00e676";
+  if (p >= 55) return "#ffd740";
+  return "#ff5252";
+}
+
+function getRecStyle(rec) {
+  if (rec === "BET") return { bg: "linear-gradient(135deg,#00e676,#00c853)", color: "#000" };
+  if (rec === "SKIP") return { bg: "linear-gradient(135deg,#ff5252,#c62828)", color: "#fff" };
+  return { bg: "linear-gradient(135deg,#ffd740,#f9a825)", color: "#000" };
+}
+
+function renderResults(r, homeTeamName, awayTeamName) {
+  const rec = getRecStyle(r.recommendation);
+  const probColor = getProbColor(r.probability);
+
+  const formRows = (results) => (results||[]).map(x => `<div class="form-result">${x}</div>`).join("");
+
+  document.getElementById("results").innerHTML = `
+    <div class="verdict" style="background:${rec.bg}">
+      <div class="verdict-label" style="color:${rec.color}">RECOMMENDATION</div>
+      <div class="verdict-rec" style="color:${rec.color}">${r.recommendation}</div>
+      <div class="verdict-reason" style="color:${rec.color}">${r.keyReason}</div>
+    </div>
+
+    <div class="grid2" style="gap:10px;margin-bottom:10px">
+      <div class="card">
+        <label>PROBABILITY</label>
+        <div class="stat-big" style="color:${probColor}">${r.probability}%</div>
+        <div class="stat-sub">Under 4.5 Goals</div>
+      </div>
+      <div class="card">
+        <label>CONFIDENCE</label>
+        <div class="stat-big" style="font-size:30px;color:#fff">${r.confidence}</div>
+      </div>
+    </div>
+
+    <div class="grid2" style="gap:10px;margin-bottom:10px">
+      <div class="card">
+        <label>${homeTeamName.slice(0,14).toUpperCase()}</label>
+        <div class="stat-med">${r.homeAvgGoals} avg goals</div>
+        <div class="stat-small">${r.homeOver45}</div>
+      </div>
+      <div class="card">
+        <label>${awayTeamName.slice(0,14).toUpperCase()}</label>
+        <div class="stat-med">${r.awayAvgGoals} avg goals</div>
+        <div class="stat-small">${r.awayOver45}</div>
+      </div>
+    </div>
+
+    ${r.recentForm ? `
+    <div class="card" style="margin-bottom:10px">
+      <label>RECENT FORM</label>
+      <div class="grid2" style="margin-top:10px">
+        <div>
+          <div class="form-team-label">${homeTeamName.slice(0,12).toUpperCase()}</div>
+          ${formRows(r.recentForm.home)}
+        </div>
+        <div>
+          <div class="form-team-label">${awayTeamName.slice(0,12).toUpperCase()}</div>
+          ${formRows(r.recentForm.away)}
+        </div>
+      </div>
+    </div>` : ""}
+
+    <div class="card" style="margin-bottom:10px">
+      <label>HEAD TO HEAD</label>
+      <div style="font-size:13px;color:#bbb;margin-top:8px;line-height:1.6">${r.h2hSummary}</div>
+    </div>
+
+    <div class="card" style="margin-bottom:14px">
+      <label>KEY FACTORS</label>
+      ${(r.factors||[]).map(f => `
+        <div class="factor">
+          <span class="factor-arrow">▶</span>
+          <span class="factor-text">${f}</span>
+        </div>`).join("")}
+    </div>
+
+    <button class="btn-secondary" onclick="newPrediction()">← NEW PREDICTION</button>
+    <div class="disclaimer">FOR INFORMATIONAL PURPOSES ONLY · GAMBLE RESPONSIBLY<br/>PAST DATA DOES NOT GUARANTEE FUTURE RESULTS</div>
+  `;
+  document.getElementById("results").style.display = "block";
+}
+
+function newPrediction() {
+  document.getElementById("results").style.display = "none";
+  document.getElementById("homeTeam").value = "";
+  document.getElementById("awayTeam").value = "";
+  document.getElementById("league").value = "";
+  hideError();
+}
+
+async function predict() {
+  const homeTeamName = document.getElementById("homeTeam").value.trim();
+  const awayTeamName = document.getElementById("awayTeam").value.trim();
+  const leagueName = document.getElementById("league").value.trim();
+
+  if (!homeTeamName || !awayTeamName) { showError("Please enter both team names."); return; }
+  hideError();
+  setLoading(true, "Searching for teams...");
+  document.getElementById("results").style.display = "none";
+
+  try {
+    setLoading(true, "Finding team IDs...");
+    const [homeTeam, awayTeam] = await Promise.all([
+      getTeamId(homeTeamName),
+      getTeamId(awayTeamName)
+    ]);
+
+    setLoading(true, "Fetching recent match results...");
+    const [homeFixtures, awayFixtures] = await Promise.all([
+      getFixtures(homeTeam.id),
+      getFixtures(awayTeam.id)
+    ]);
+
+    setLoading(true, "Fetching head-to-head history...");
+    const h2h = await getH2H(homeTeam.id, awayTeam.id);
+
+    setLoading(true, "Claude is analysing the data...");
+    const analysis = await analyseWithClaude(homeTeamName, awayTeamName, leagueName, homeFixtures, awayFixtures, h2h, homeTeam, awayTeam);
+
+    renderResults(analysis, homeTeamName, awayTeamName);
+  } catch(e) {
+    showError(e.message || "Something went wrong. Check your API key and try again.");
+  } finally {
+    setLoading(false);
+  }
+}
+</script>
+</body>
+</html>
